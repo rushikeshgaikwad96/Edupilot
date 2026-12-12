@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EduPilot</title>
+<style>
+  :root {
+    --bg:#f3f5f4; --surface:#ffffff; --ink:#1e2a2a; --muted:#5a6766; --line:#dce2e0;
+    --accent:#1f6f5c; --on-accent:#fff; --accent-soft:#e3f0ec; --mark:#ffe98a; --warn:#8a5a00; --warn-bg:#fff6e0;
+    --serif: "Iowan Old Style", "Palatino Linotype", Charter, Georgia, serif;
+    --sans: system-ui, "Segoe UI", Roboto, sans-serif;
+    --r: 8px;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#141918; --surface:#1b2120; --ink:#e6ecea; --muted:#9aa8a5; --line:#2b3533;
+            --accent:#5cc4a8; --on-accent:#0e1513; --accent-soft:#1f3a33; --mark:rgba(255,214,102,.24); --warn:#f0c46a; --warn-bg:#2b2412; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:var(--sans); line-height:1.5; }
+  :focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  button, input, select { font:inherit; color:inherit; }
+
+  header { display:flex; align-items:center; gap:14px; padding:10px 20px; border-bottom:1px solid var(--line); background:var(--surface); flex-wrap:wrap; }
+  .brand { font-family:var(--serif); font-size:22px; font-weight:600; margin:0; }
+  select, input[type=text], input[type=file] { padding:7px 10px; border:1px solid var(--line); border-radius:var(--r); background:var(--surface); }
+  details.add { position:relative; }
+  details.add summary { cursor:pointer; padding:7px 12px; border:1px solid var(--line); border-radius:var(--r); list-style:none; }
+  details.add summary::-webkit-details-marker { display:none; }
+  details.add .panel { position:absolute; right:0; top:42px; z-index:5; width:min(340px,90vw); padding:14px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); display:grid; gap:10px; }
+  .btn { padding:8px 14px; border:0; border-radius:var(--r); background:var(--accent); color:var(--on-accent); font-weight:600; cursor:pointer; }
+  #upstatus { font-size:13px; color:var(--muted); }
+
+  main { display:block; }
+  .reader { padding:16px 24px 40px; }
+  .stage { background:var(--bg); padding-bottom:10px; }
+  video { display:block; width:100%; max-height:320px; border-radius:var(--r); background:#000; }
+  #transcript { max-width:70ch; margin:14px auto 0; }
+  #transcript h2 { font-size:15px; margin:0 0 6px; color:var(--muted); font-weight:600; }
+  .seg { display:grid; grid-template-columns:3.2rem 1fr; gap:10px; padding:10px 6px; cursor:pointer; border-radius:6px;
+         font-family:var(--serif); font-size:17px; line-height:1.65; scroll-margin:340px 0 24px; }
+  .seg:hover { background:var(--accent-soft); }
+  .seg .t { font-family:var(--sans); font-size:13px; color:var(--accent); font-variant-numeric:tabular-nums; padding-top:5px; }
+  .seg.active { background:var(--accent-soft); box-shadow:inset 3px 0 0 var(--accent); }
+  .seg p { margin:0; }
+  .empty { color:var(--muted); font-family:var(--serif); font-size:17px; }
+
+  .side { display:flex; flex-direction:column; border-top:1px solid var(--line); background:var(--surface); padding:16px 20px; min-height:420px; }
+  .side h2 { font-size:15px; margin:0 0 10px; font-weight:600; }
+  #log { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:14px; padding:0 12px 12px 0; }
+  .msg { font-size:15px; max-width:100%; white-space:pre-wrap; }
+  .msg.user { align-self:flex-end; background:var(--accent-soft); padding:8px 12px; border-radius:var(--r); max-width:90%; }
+  .msg.bot { border-left:3px solid var(--accent); padding-left:12px; }
+  .msg.bot.nf { border-left-color:var(--warn); background:var(--warn-bg); color:var(--warn); padding:8px 12px; border-radius:0 var(--r) var(--r) 0; }
+  .cites { margin-top:8px; display:flex; gap:6px; flex-wrap:wrap; }
+  .cite { border:1px solid var(--accent); background:transparent; color:var(--accent); border-radius:999px; padding:3px 11px; font-size:13px; cursor:pointer; }
+  .cite:hover:not(:disabled) { background:var(--accent-soft); }
+  .cite:disabled { opacity:.7; cursor:default; }
+  form#ask { display:flex; gap:8px; border-top:1px solid var(--line); padding-top:12px; }
+  form#ask input { flex:1; min-width:0; }
+
+  @media (min-width: 900px) {
+    body { height:100vh; display:grid; grid-template-rows:auto 1fr; }
+    main { min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 380px; }
+    .reader { overflow-y:auto; }
+    .stage { position:sticky; top:-16px; padding-top:16px; z-index:2; margin-top:-16px; }
+    .side { min-height:0; border-top:0; border-left:1px solid var(--line); }
+  }
+  @media (max-width: 899px) { .seg { scroll-margin:0; } }
+  @media (prefers-reduced-motion: reduce) { * { scroll-behavior:auto !important; } }
+  .overlay { position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; background:var(--bg); padding:16px; }
+  .overlay[hidden] { display:none; }
+  .loginbox { width:min(360px,100%); display:grid; gap:12px; background:var(--surface); border:1px solid var(--line); border-radius:var(--r); padding:22px; }
+  .loginbox h2 { font-family:var(--serif); font-size:22px; margin:0 0 4px; }
+  .loginbox label { display:grid; gap:4px; font-size:14px; color:var(--muted); }
+  .loginbox input { padding:9px 10px; border:1px solid var(--line); border-radius:var(--r); background:var(--surface); }
+  #lerr { margin:0; min-height:1.3em; font-size:14px; color:var(--warn); }
+  .linkbtn { background:none; border:0; color:var(--accent); cursor:pointer; padding:4px; text-decoration:underline; }
+  #who { font-size:14px; color:var(--muted); }
+  .panel hr { width:100%; border:0; border-top:1px solid var(--line); margin:2px 0; }
+</style>
+</head>
+<body>
+<div class="overlay" id="login" hidden>
+  <form class="loginbox" id="loginForm">
+    <h2 id="loginTitle">Log in to EduPilot</h2>
+    <label>Username <input type="text" id="lu" autocomplete="username" required></label>
+    <label>Password <input type="password" id="lp" autocomplete="current-password" minlength="8" required></label>
+    <p id="lerr" role="alert"></p>
+    <button class="btn" id="lgo">Log in</button>
+    <button class="linkbtn" id="ltoggle" type="button">New student? Create an account</button>
+  </form>
+</div>
+<header>
+  <h1 class="brand">EduPilot</h1>
+  <select id="lectureSel" aria-label="Choose a lecture"></select>
+  <span style="flex:1"></span>
+  <details class="add" id="addBox" hidden>
+    <summary>Add lecture</summary>
+    <div class="panel">
+      <input type="file" id="upfile" aria-label="Lecture file">
+      <input type="text" id="upcourse" placeholder="Course name" aria-label="Course name">
+      <button class="btn" id="upbtn" type="button">Upload lecture</button>
+      <span id="upstatus" role="status"></span>
+      <hr>
+      <input type="text" id="enuser" placeholder="Student username" aria-label="Student username">
+      <input type="text" id="encourse" placeholder="Course name" aria-label="Course to enrol in">
+      <button class="btn" id="enbtn" type="button">Enrol student</button>
+      <span id="enstatus" role="status"></span>
+    </div>
+  </details>
+  <span id="who"></span>
+  <button class="linkbtn" id="logout" type="button">Log out</button>
+</header>
+
+<main>
+  <section class="reader">
+    <div class="stage"><video id="player" controls></video></div>
+    <div id="transcript">
+      <h2>Transcript</h2>
+      <p class="empty">No lecture yet. Choose Add lecture to upload one.</p>
+    </div>
+  </section>
+
+  <aside class="side">
+    <h2>Ask about this lecture</h2>
+    <div id="log">
+      <div class="msg bot">Ask a question and I'll answer from the course material only. Select a source to play that moment.</div>
+    </div>
+    <form id="ask">
+      <input type="text" id="q" placeholder="For example: What is a stochastic parrot?" autocomplete="off" required aria-label="Your question">
+      <button class="btn">Ask</button>
+    </form>
+  </aside>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+const player = $("player");
+let segs = [], current = null, activeIdx = -1;
+
+const fmt = s => { s = Math.floor(s); return Math.floor(s/60) + ":" + String(s%60).padStart(2, "0"); };
+
+async function loadLectures(selectFile) {
+  const list = await (await api("/lectures")).json();
+  const sel = $("lectureSel");
+  sel.innerHTML = "";
+  list.forEach(l => {
+    const o = document.createElement("option");
+    o.value = l.file; o.textContent = l.course + ": " + l.file.replace(/^[0-9a-f]{8}_/, "");
+    o.dataset.course = l.course;
+    sel.appendChild(o);
+  });
+  if (!list.length) {
+    sel.innerHTML = "<option>No lectures yet</option>"; current = null; segs = [];
+    $("transcript").innerHTML = "<h2>Transcript</h2><p class=\"empty\">No lectures available. Ask your faculty to enrol you in a course.</p>";
+    return;
+  }
+  if (selectFile) sel.value = selectFile;
+  await chooseLecture();
+}
+
+async function chooseLecture() {
+  const sel = $("lectureSel");
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt || !opt.dataset.course) return;
+  current = { file: opt.value, course: opt.dataset.course };
+  player.src = "/media/" + encodeURIComponent(current.file) + "?token=" + encodeURIComponent(token);
+  segs = await (await api("/segments?file=" + encodeURIComponent(current.file))).json();
+  const box = $("transcript");
+  box.innerHTML = "";
+  const h = document.createElement("h2"); h.textContent = "Transcript"; box.appendChild(h);
+  segs.forEach((s, i) => {
+    const d = document.createElement("div");
+    d.className = "seg"; d.id = "seg" + i; d.tabIndex = 0;
+    const t = document.createElement("span"); t.className = "t"; t.textContent = fmt(s.start);
+    const p = document.createElement("p"); p.textContent = s.text;
+    d.appendChild(t); d.appendChild(p);
+    d.onclick = () => seek(s.start);
+    d.onkeydown = e => { if (e.key === "Enter") seek(s.start); };
+    box.appendChild(d);
+  });
+  activeIdx = -1;
+}
+
+function seek(t) { player.currentTime = t; player.play(); }
+
+player.addEventListener("timeupdate", () => {
+  let idx = -1;
+  segs.forEach((s, i) => { if (player.currentTime >= s.start) idx = i; });
+  if (idx !== activeIdx) {
+    if (activeIdx >= 0) $("seg" + activeIdx)?.classList.remove("active");
+    $("seg" + idx)?.classList.add("active");
+    $("seg" + idx)?.scrollIntoView({block:"nearest", behavior:"smooth"});
+    activeIdx = idx;
+  }
+});
+
+function addMsg(text, cls) {
+  const d = document.createElement("div");
+  d.className = "msg " + cls; d.textContent = text;
+  $("log").appendChild(d); $("log").scrollTop = $("log").scrollHeight;
+  return d;
+}
+
+$("ask").addEventListener("submit", async e => {
+  e.preventDefault();
+  if (!current) { addMsg("Choose or upload a lecture first.", "bot nf"); return; }
+  const q = $("q").value.trim(); if (!q) return;
+  $("q").value = "";
+  addMsg(q, "user");
+  const wait = addMsg("Searching the lecture. The first question can take a minute.", "bot");
+  try {
+    const res = await api("/ask", { method:"POST", headers:{"Content-Type":"application/json"},
+      body: JSON.stringify({ q, course: current.course, k: 3, mode: "hybrid" }) });
+    if (!res.ok) throw new Error("server returned " + res.status);
+    const data = await res.json();
+    wait.textContent = data.answer;
+    if (!data.found) { wait.className = "msg bot nf"; return; }
+    const used = new Set([...data.answer.matchAll(/\[(\d+)\]/g)].map(m => +m[1]));
+    const box = document.createElement("div"); box.className = "cites";
+    data.citations.filter(c => used.has(c.n)).forEach(c => {
+      const b = document.createElement("button"); b.className = "cite"; b.type = "button";
+      if (c.start != null) { b.textContent = "Source " + c.n + ": play " + fmt(c.start) + "–" + fmt(c.end); b.onclick = () => seek(c.start); }
+      else { b.textContent = "Source " + c.n + ": " + (c.slide ? "slide " + c.slide : "page " + c.page); b.disabled = true; }
+      box.appendChild(b);
+    });
+    wait.appendChild(box);
+  } catch (err) { wait.textContent = "The question failed: " + err.message + ". Check that the server is running and try again."; wait.className = "msg bot nf"; }
+  $("log").scrollTop = $("log").scrollHeight;
+});
+
+$("lectureSel").addEventListener("change", chooseLecture);
+
+$("upbtn").addEventListener("click", async () => {
+  const f = $("upfile").files[0], course = $("upcourse").value.trim();
+  if (!f || !course) { $("upstatus").textContent = "Choose a file and enter a course name."; return; }
+  const fd = new FormData(); fd.append("file", f); fd.append("course", course);
+  $("upstatus").textContent = "Uploading";
+  const { job_id } = await (await api("/upload", { method:"POST", body: fd })).json();
+  const timer = setInterval(async () => {
+    const { status } = await (await api("/jobs/" + job_id)).json();
+    $("upstatus").textContent = status;
+    if (status.startsWith("done") || status.startsWith("failed")) { clearInterval(timer); loadLectures(); }
+  }, 3000);
+});
+
+
+const JSONH = { "Content-Type": "application/json" };
+let token = localStorage.getItem("ep_token"), me = null, registering = false;
+
+async function api(path, opts = {}) {
+  opts.headers = Object.assign({}, opts.headers, token ? { Authorization: "Bearer " + token } : {});
+  const r = await fetch(path, opts);
+  if (r.status === 401) { logout(); throw new Error("Please log in again."); }
+  return r;
+}
+function logout() { localStorage.removeItem("ep_token"); location.reload(); }
+$("logout").onclick = logout;
+
+function errText(d, fallback) { return d && typeof d.detail === "string" ? d.detail : fallback; }
+
+$("ltoggle").onclick = () => {
+  registering = !registering;
+  $("loginTitle").textContent = registering ? "Create a student account" : "Log in to EduPilot";
+  $("lgo").textContent = registering ? "Create account" : "Log in";
+  $("ltoggle").textContent = registering ? "Have an account? Log in" : "New student? Create an account";
+  $("lerr").textContent = "";
+};
+
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const body = JSON.stringify({ username: $("lu").value.trim(), password: $("lp").value });
+  try {
+    if (registering) {
+      const r = await fetch("/auth/register", { method: "POST", headers: JSONH, body });
+      if (!r.ok) { $("lerr").textContent = errText(await r.json(), "Check the username (letters and digits) and use a password of 8 or more characters."); return; }
+    }
+    const r = await fetch("/auth/login", { method: "POST", headers: JSONH, body });
+    const d = await r.json();
+    if (!r.ok) { $("lerr").textContent = errText(d, "Could not log in."); return; }
+    token = d.access_token; localStorage.setItem("ep_token", token);
+    $("lp").value = ""; $("lerr").textContent = "";
+    await boot();
+  } catch (err) { $("lerr").textContent = "Could not reach the server. Is it running?"; }
+});
+
+$("enbtn").addEventListener("click", async () => {
+  const username = $("enuser").value.trim(), course = $("encourse").value.trim();
+  if (!username || !course) { $("enstatus").textContent = "Enter a student username and a course."; return; }
+  const r = await api("/enroll", { method: "POST", headers: JSONH, body: JSON.stringify({ username, course }) });
+  $("enstatus").textContent = r.ok ? "Enrolled " + username + " in " + course + "." : errText(await r.json(), "Could not enrol.");
+});
+
+async function boot() {
+  if (!token) { $("login").hidden = false; return; }
+  const r = await fetch("/me", { headers: { Authorization: "Bearer " + token } });
+  if (!r.ok) { localStorage.removeItem("ep_token"); token = null; $("login").hidden = false; return; }
+  me = await r.json();
+  $("login").hidden = true;
+  $("who").textContent = me.username + " (" + me.role + ")";
+  $("addBox").hidden = me.role === "student";
+  await loadLectures();
+}
+boot();
+</script>
+</body>
+</html>

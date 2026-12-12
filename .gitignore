@@ -1,0 +1,10 @@
+# Runtime data, uploaded media, SQLite DB, logs, and secrets
+data/
+secret.key
+.env
+
+# Python virtual environment and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

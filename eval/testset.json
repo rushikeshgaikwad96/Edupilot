@@ -1,0 +1,74 @@
+[
+ {
+  "q": "What is a stochastic parrot?",
+  "course": "lm",
+  "file": "cd8f9692_videoplayback.mp4",
+  "t": 40
+ },
+ {
+  "q": "Why would Buddy say biryani instead of bicycle or book?",
+  "course": "lm",
+  "file": "cd8f9692_videoplayback.mp4",
+  "t": 25
+ },
+ {
+  "q": "What does the word stochastic mean?",
+  "course": "lm",
+  "file": "cd8f9692_videoplayback.mp4",
+  "t": 45
+ },
+ {
+  "q": "What is a real-life application of a language model?",
+  "course": "lm",
+  "file": "cd8f9692_videoplayback.mp4",
+  "t": 70
+ },
+ {
+  "q": "How is a language model trained?",
+  "course": "lm",
+  "file": "cd8f9692_videoplayback.mp4",
+  "t": 75
+ },
+ {
+  "q": "What makes a large language model different from a normal language model?",
+  "course": "lm",
+  "file": "cd8f9692_videoplayback.mp4",
+  "t": 125
+ },
+ {
+  "q": "How many parameters are inside an LLM?",
+  "course": "lm",
+  "file": "cd8f9692_videoplayback.mp4",
+  "t": 140
+ },
+ {
+  "q": "Which application uses GPT-3 or GPT-4?",
+  "course": "lm",
+  "file": "cd8f9692_videoplayback.mp4",
+  "t": 148
+ },
+ {
+  "q": "Which other LLMs exist besides GPT?",
+  "course": "lm",
+  "file": "cd8f9692_videoplayback.mp4",
+  "t": 160
+ },
+ {
+  "q": "What is RLHF?",
+  "course": "lm",
+  "file": "cd8f9692_videoplayback.mp4",
+  "t": 175
+ },
+ {
+  "q": "How did OpenAI make ChatGPT less toxic?",
+  "course": "lm",
+  "file": "cd8f9692_videoplayback.mp4",
+  "t": 225
+ },
+ {
+  "q": "Do LLMs have emotions or consciousness?",
+  "course": "lm",
+  "file": "cd8f9692_videoplayback.mp4",
+  "t": 235
+ }
+]
