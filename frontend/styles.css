@@ -661,6 +661,25 @@ table.ftable th { font-weight: 600; color: var(--muted); }
 .reader { padding: 12px 16px; }
 .stage { padding: 14px; }
 video { display: block; width: 100%; max-height: 360px; border-radius: 14px; background: #000; }
+.doc-stage {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: grid;
+  gap: 10px;
+}
+.doc-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+.doc-bar .note { margin: 0; font-weight: 600; color: var(--accent); }
+.doc-body {
+  max-height: 320px;
+  overflow-y: auto;
+  font-family: var(--serif);
+  font-size: 16px;
+  line-height: 1.65;
+  color: var(--ink);
+  white-space: pre-wrap;
+}
 .video-meta { margin-top: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
 .video-title { font-family: var(--serif); font-size: 17px; font-weight: 600; color: var(--ink); }
 .note { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
@@ -835,6 +854,21 @@ form#ask input { flex: 1; min-width: 0; }
 
 /* Quiz and flashcards */
 .qrow { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.scope-pills {
+  display: inline-flex;
+  gap: 4px;
+  padding: 3px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+}
+.scope-pills .tab { border: 0; background: transparent; padding: 5px 11px; font-size: 12px; }
+.scope-pills .tab.active {
+  background: var(--surface);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(22, 38, 33, 0.08);
+}
 .qcard { display: grid; gap: 10px; font-size: 15px; font-family: var(--serif); }
 .qopt {
   text-align: left;

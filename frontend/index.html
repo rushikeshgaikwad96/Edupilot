@@ -210,6 +210,15 @@
   <section class="reader">
     <div class="stage glass">
       <video id="player" controls></video>
+      <div id="docStage" class="doc-stage" hidden>
+        <div class="doc-bar">
+          <span id="docCounter" class="note"></span>
+          <span class="spacer"></span>
+          <button class="btn-ghost" id="docPrev" type="button">Prev</button>
+          <button class="btn-ghost" id="docNext" type="button">Next</button>
+        </div>
+        <div id="docBody" class="doc-body"></div>
+      </div>
       <div class="video-meta">
         <span id="videoTitle" class="video-title"></span>
         <span id="videoStatus" class="note"></span>
@@ -254,10 +263,14 @@
         <button class="tab active" id="subQuiz" type="button">Quiz</button>
         <button class="tab" id="subCards" type="button">Flashcards</button>
         <span class="spacer"></span>
-        <select id="quizScope" aria-label="Question and card scope">
+        <select id="quizScope" aria-hidden="true" tabindex="-1" hidden>
           <option value="lecture" selected>This lecture</option>
           <option value="course">Whole course</option>
         </select>
+        <div class="scope-pills" role="group" aria-label="Question and card scope">
+          <button class="tab active" id="scopeLecture" type="button" aria-pressed="true">This lecture</button>
+          <button class="tab" id="scopeCourse" type="button" aria-pressed="false">Whole course</button>
+        </div>
       </div>
       <div id="quizArea" class="qcard"></div>
       <div id="cardArea" class="qcard" hidden></div>

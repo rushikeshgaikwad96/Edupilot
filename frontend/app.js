@@ -156,26 +156,6 @@ function renderHome(errorMsg = "", loading = false) {
   const saved = readProgress();
   const match = saved && lectures.find(l => l.file === saved.file);
   updateHero(byCourse, match, saved);
-  if (match && saved.time > 0) {
-    cont.hidden = false;
-    const h = document.createElement("h3"); h.textContent = "Continue where you left off";
-    const row = document.createElement("div"); row.className = "lecture-item"; row.style.borderTop = "0"; row.style.padding = "4px 0 0";
-    const info = document.createElement("div"); info.className = "lecture-info";
-    const lbl = document.createElement("span"); lbl.className = "lecture-name"; lbl.textContent = shortName(match.file);
-    const meta = document.createElement("span"); meta.className = "lecture-meta";
-    meta.textContent = "Course: " + match.course + " · Paused at " + fmt(saved.time);
-    info.appendChild(lbl); info.appendChild(meta);
-    const acts = document.createElement("div"); acts.className = "lecture-actions";
-    const btn = document.createElement("button"); btn.className = "btn"; btn.type = "button";
-    btn.textContent = "Resume at " + fmt(saved.time);
-    btn.onclick = () => openLecture(match.file, saved.time);
-    const askBtn = document.createElement("button"); askBtn.className = "btn-ghost"; askBtn.type = "button";
-    askBtn.textContent = "Ask";
-    askBtn.onclick = () => openLecture(match.file, saved.time, "tabAsk");
-    acts.appendChild(btn); acts.appendChild(askBtn);
-    row.appendChild(info); row.appendChild(acts);
-    cont.appendChild(h); cont.appendChild(row);
-  }
 
   api("/revision").then(r => r.ok ? r.json() : null).then(rev => {
     if (!rev || (!rev.due_count && !rev.mastery.length)) return;
@@ -350,6 +330,7 @@ async function chooseLecture() {
   $("videoTitle").textContent = current.course + ": " + shortName(current.file);
   $("videoStatus").textContent = kind === "lecture" ? "" : (kind === "pdf" ? "PDF document" : "Slide deck");
   if (kind === "lecture") {
+    $("docStage").hidden = true;
     player.hidden = false;
     player.src = "/media/" + encodeURIComponent(current.file) + "?token=" + encodeURIComponent(token);
   } else {
@@ -357,6 +338,9 @@ async function chooseLecture() {
     player.removeAttribute("src");
     player.load();
     player.hidden = true;
+    $("docStage").hidden = false;
+    $("docCounter").textContent = "Loading...";
+    $("docBody").textContent = "";
   }
 
   const box = $("transcriptList");
@@ -376,8 +360,13 @@ async function chooseLecture() {
     if (!segs.length) {
       const p = document.createElement("p"); p.className = "empty"; p.textContent = "No segments for this material yet.";
       box.appendChild(p);
+      if (kind !== "lecture") {
+        $("docCounter").textContent = kind === "pdf" ? "PDF document" : "Slide deck";
+        $("docBody").textContent = "No readable text found in this file.";
+        $("docPrev").disabled = true; $("docNext").disabled = true;
+      }
     } else {
-      tl.hidden = kind !== "lecture";
+      tl.hidden = segs.length <= 1;
       segs.forEach((s, i) => {
         const d = document.createElement("div"); d.className = "seg"; d.id = "seg" + i; d.tabIndex = 0;
         const loc = s.start != null ? fmt(s.start) : (s.page ? "p. " + s.page : (s.slide ? "s. " + s.slide : "—"));
@@ -396,19 +385,23 @@ async function chooseLecture() {
         if (s.start != null) {
           d.onclick = () => seek(s.start);
           d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); seek(s.start); } };
+        } else {
+          d.onclick = () => showDocPage(i);
+          d.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); showDocPage(i); } };
         }
         box.appendChild(d);
 
-        if (kind === "lecture" && s.start != null) {
+        if (segs.length > 1) {
           const snippet = s.text.trim().split(/\s+/).slice(0, 4).join(" ");
           const mk = document.createElement("button");
           mk.type = "button"; mk.className = "tl-mark"; mk.id = "tl" + i;
-          mk.textContent = fmt(s.start) + " " + snippet;
-          mk.title = fmt(s.start) + " — " + s.text.slice(0, 80);
-          mk.onclick = () => seek(s.start);
+          mk.textContent = loc + " " + snippet;
+          mk.title = loc + " — " + s.text.slice(0, 80);
+          mk.onclick = () => (s.start != null ? seek(s.start) : showDocPage(i));
           tl.appendChild(mk);
         }
       });
+      if (kind !== "lecture") showDocPage(0);
       const emptyFilter = document.createElement("p");
       emptyFilter.id = "tfilterEmpty"; emptyFilter.className = "empty"; emptyFilter.hidden = true;
       box.appendChild(emptyFilter);
@@ -1087,6 +1080,20 @@ $("printNotesBtn").onclick = () => {
 
 $("lectureSel").addEventListener("change", async () => { await chooseLecture(); resetStudyViews(); });
 $("quizScope").addEventListener("change", resetStudyViews);
+function setQuizScope(val) {
+  $("quizScope").value = val;
+  if ($("scopeLecture")) {
+    $("scopeLecture").classList.toggle("active", val === "lecture");
+    $("scopeLecture").setAttribute("aria-pressed", val === "lecture" ? "true" : "false");
+  }
+  if ($("scopeCourse")) {
+    $("scopeCourse").classList.toggle("active", val === "course");
+    $("scopeCourse").setAttribute("aria-pressed", val === "course" ? "true" : "false");
+  }
+  resetStudyViews();
+}
+if ($("scopeLecture")) $("scopeLecture").onclick = () => setQuizScope("lecture");
+if ($("scopeCourse")) $("scopeCourse").onclick = () => setQuizScope("course");
 $("subQuiz").onclick = () => {
   $("subQuiz").classList.add("active"); $("subCards").classList.remove("active");
   $("quizArea").hidden = false; $("cardArea").hidden = true;
@@ -1399,13 +1406,60 @@ function renderLecturePicker() {
   syncLecturePicker();
 }
 
+let docIdx = 0;
+function showDocPage(i) {
+  if (!segs.length) return;
+  docIdx = Math.max(0, Math.min(segs.length - 1, i));
+  const s = segs[docIdx];
+  const unit = s.slide ? "Slide" : "Page";
+  const num = s.slide || s.page || (docIdx + 1);
+  $("docCounter").textContent = unit + " " + num + " (" + (docIdx + 1) + " of " + segs.length + ")";
+  $("docBody").textContent = s.text || "";
+  $("docPrev").disabled = docIdx <= 0;
+  $("docNext").disabled = docIdx >= segs.length - 1;
+  if (activeIdx >= 0) {
+    $("seg" + activeIdx)?.classList.remove("active");
+    $("tl" + activeIdx)?.classList.remove("active");
+  }
+  activeIdx = docIdx;
+  const el = $("seg" + docIdx);
+  if (el) { el.classList.add("active"); el.scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+  const mk = $("tl" + docIdx);
+  if (mk) { mk.classList.add("active"); mk.scrollIntoView({ inline: "nearest", block: "nearest" }); }
+}
+if ($("docPrev")) $("docPrev").onclick = () => showDocPage(docIdx - 1);
+if ($("docNext")) $("docNext").onclick = () => showDocPage(docIdx + 1);
+
 if ($("lecturePickBtn")) {
   $("lecturePickBtn").onclick = () => {
     const menu = $("lectureMenu");
     const open = menu.hidden;
     menu.hidden = !open;
     $("lecturePickBtn").setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      const selOpt = menu.querySelector('.pick-opt[aria-selected="true"]') || menu.querySelector(".pick-opt");
+      if (selOpt) selOpt.focus();
+    }
   };
+}
+
+if ($("lectureMenu")) {
+  $("lectureMenu").addEventListener("keydown", e => {
+    const opts = [...$("lectureMenu").querySelectorAll(".pick-opt")];
+    if (!opts.length) return;
+    const idx = opts.indexOf(document.activeElement);
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      opts[(idx + 1) % opts.length].focus();
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      opts[(idx - 1 + opts.length) % opts.length].focus();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      closeLecturePicker();
+      $("lecturePickBtn")?.focus();
+    }
+  });
 }
 
 document.addEventListener("click", e => {
@@ -1415,7 +1469,10 @@ document.addEventListener("click", e => {
   if (picker && !picker.contains(e.target)) closeLecturePicker();
 });
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") closeLecturePicker();
+  if (e.key === "Escape" && $("lectureMenu") && !$("lectureMenu").hidden) {
+    closeLecturePicker();
+    $("lecturePickBtn")?.focus();
+  }
 });
 
 /* ---------- Auth & boot ---------- */
