@@ -48,7 +48,8 @@ function showHome() {
   $("lectureView").hidden = true;
   $("facultyView").hidden = true;
   $("revisionView").hidden = true;
-  $("lectureSel").hidden = true;
+  $("lecturePicker").hidden = true;
+  closeLecturePicker();
   $("homeBtn").classList.add("active");
   $("revisionBtn").classList.remove("active");
   $("facultyBtn").classList.remove("active");
@@ -60,7 +61,7 @@ function showLectureView() {
   $("lectureView").hidden = false;
   $("facultyView").hidden = true;
   $("revisionView").hidden = true;
-  $("lectureSel").hidden = false;
+  $("lecturePicker").hidden = false;
   $("homeBtn").classList.remove("active");
   $("revisionBtn").classList.remove("active");
   $("facultyBtn").classList.remove("active");
@@ -71,7 +72,8 @@ function showRevisionView() {
   $("lectureView").hidden = true;
   $("facultyView").hidden = true;
   $("revisionView").hidden = false;
-  $("lectureSel").hidden = true;
+  $("lecturePicker").hidden = true;
+  closeLecturePicker();
   $("homeBtn").classList.remove("active");
   $("revisionBtn").classList.add("active");
   $("facultyBtn").classList.remove("active");
@@ -84,7 +86,8 @@ function showFacultyView() {
   $("lectureView").hidden = true;
   $("facultyView").hidden = false;
   $("revisionView").hidden = true;
-  $("lectureSel").hidden = true;
+  $("lecturePicker").hidden = true;
+  closeLecturePicker();
   $("homeBtn").classList.remove("active");
   $("revisionBtn").classList.remove("active");
   $("facultyBtn").classList.add("active");
@@ -134,7 +137,7 @@ function renderHome(errorMsg = "", loading = false) {
   const head = document.createElement("div"); head.className = "home-head";
   const left = document.createElement("div");
   const welcome = document.createElement("h2");
-  welcome.textContent = me ? "Welcome back, " + me.username : "Your study room";
+  welcome.textContent = "Your courses";
   const sub = document.createElement("p"); sub.className = "home-sub";
   sub.textContent = byCourse.size + " course(s) · " + lectures.length + " lecture(s)";
   left.appendChild(welcome); left.appendChild(sub);
@@ -152,6 +155,7 @@ function renderHome(errorMsg = "", loading = false) {
 
   const saved = readProgress();
   const match = saved && lectures.find(l => l.file === saved.file);
+  updateHero(byCourse, match, saved);
   if (match && saved.time > 0) {
     cont.hidden = false;
     const h = document.createElement("h3"); h.textContent = "Continue where you left off";
@@ -320,10 +324,12 @@ async function loadLectures(selectFile) {
 
   if (!lectures.length) {
     sel.innerHTML = "<option>No lectures yet</option>";
+    renderLecturePicker();
     current = null; segs = [];
     if (!$("facultyView").hidden) renderFacultyLectures(); else showHome();
     return;
   }
+  renderLecturePicker();
   if (!$("facultyView").hidden) {
     renderFacultyLectures();
   } else if (selectFile) {
@@ -336,6 +342,7 @@ async function loadLectures(selectFile) {
 async function chooseLecture() {
   const sel = $("lectureSel");
   const opt = sel.options[sel.selectedIndex];
+  syncLecturePicker();
   if (!opt || !opt.dataset.course) return;
   const meta = lectures.find(l => l.file === opt.value);
   const kind = meta ? (meta.kind || "lecture") : "lecture";
@@ -1309,9 +1316,106 @@ async function loadFacultyInsights() {
     box.appendChild(err);
   }
 }
+function closeLecturePicker() {
+  const menu = $("lectureMenu"), btn = $("lecturePickBtn");
+  if (menu) menu.hidden = true;
+  if (btn) btn.setAttribute("aria-expanded", "false");
+}
+
+function syncLecturePicker() {
+  const sel = $("lectureSel"), courseEl = $("lecturePickCourse"), nameEl = $("lecturePickName"), menu = $("lectureMenu");
+  if (!sel || !courseEl || !nameEl) return;
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt || !opt.dataset.course) {
+    courseEl.textContent = "";
+    nameEl.textContent = "No lectures yet";
+  } else {
+    courseEl.textContent = opt.dataset.course;
+    nameEl.textContent = shortName(opt.value);
+  }
+  if (menu) {
+    menu.querySelectorAll(".pick-opt").forEach(item => {
+      const selected = item.dataset.file === sel.value;
+      item.setAttribute("aria-selected", selected ? "true" : "false");
+      const ck = item.querySelector(".pick-check");
+      if (ck) ck.textContent = selected ? "✓" : "";
+    });
+  }
+}
+
+function renderLecturePicker() {
+  const menu = $("lectureMenu");
+  if (!menu) return;
+  menu.innerHTML = "";
+  if (!lectures.length) {
+    const empty = document.createElement("p");
+    empty.className = "empty";
+    empty.style.padding = "8px 10px";
+    empty.textContent = "No lectures yet";
+    menu.appendChild(empty);
+    syncLecturePicker();
+    return;
+  }
+  const byCourse = new Map();
+  lectures.forEach(l => {
+    if (!byCourse.has(l.course)) byCourse.set(l.course, []);
+    byCourse.get(l.course).push(l);
+  });
+  byCourse.forEach((items, course) => {
+    const grp = document.createElement("div");
+    grp.className = "pick-group";
+    grp.textContent = course;
+    menu.appendChild(grp);
+    items.forEach(l => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "pick-opt";
+      btn.setAttribute("role", "option");
+      btn.dataset.file = l.file;
+
+      const ck = document.createElement("span");
+      ck.className = "pick-check";
+      const title = document.createElement("span");
+      title.className = "pick-opt-title";
+      title.textContent = shortName(l.file);
+      const kind = document.createElement("span");
+      kind.className = "pick-opt-kind";
+      kind.textContent = l.kind === "pdf" ? "PDF" : (l.kind === "slides" ? "Slides" : "Video");
+
+      btn.appendChild(ck);
+      btn.appendChild(title);
+      btn.appendChild(kind);
+      btn.onclick = () => {
+        const sel = $("lectureSel");
+        const changed = sel.value !== l.file;
+        sel.value = l.file;
+        closeLecturePicker();
+        syncLecturePicker();
+        if (changed) sel.dispatchEvent(new Event("change"));
+      };
+      menu.appendChild(btn);
+    });
+  });
+  syncLecturePicker();
+}
+
+if ($("lecturePickBtn")) {
+  $("lecturePickBtn").onclick = () => {
+    const menu = $("lectureMenu");
+    const open = menu.hidden;
+    menu.hidden = !open;
+    $("lecturePickBtn").setAttribute("aria-expanded", open ? "true" : "false");
+  };
+}
+
 document.addEventListener("click", e => {
   const box = $("addBox");
   if (box && box.open && !box.contains(e.target)) box.open = false;
+  const picker = $("lecturePicker");
+  if (picker && !picker.contains(e.target)) closeLecturePicker();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeLecturePicker();
 });
 
 /* ---------- Auth & boot ---------- */
@@ -1356,4 +1460,61 @@ async function boot() {
   await loadLectures();
   if (me.role !== "student") await loadPending();
 }
+
+function updateHero(byCourse, match, saved) {
+  const title = $("heroTitle");
+  const meta = $("heroMeta");
+  const cta = $("heroCta");
+  if (!title || !meta || !cta) return;
+
+  title.textContent = me ? "Welcome back, " + me.username : "EduPilot Study Room";
+  let info = byCourse.size + " course(s) · " + lectures.length + " lecture(s)";
+  if (match && saved && saved.time > 0) info += " · Last watched " + shortName(match.file) + " at " + fmt(saved.time);
+  meta.textContent = info;
+
+  const target = match || lectures[0] || null;
+  if (match && saved && saved.time > 0) {
+    cta.textContent = "Resume " + shortName(match.file) + " · " + fmt(saved.time);
+    cta.onclick = () => openLecture(match.file, saved.time);
+  } else if (target) {
+    cta.textContent = "Open " + shortName(target.file);
+    cta.onclick = () => openLecture(target.file);
+  } else if (me && me.role !== "student") {
+    cta.textContent = "Open Faculty workspace";
+    cta.onclick = showFacultyView;
+  } else {
+    cta.textContent = "Refresh courses";
+    cta.onclick = () => loadLectures();
+  }
+
+  const jump = tabId => () => {
+    if (target) openLecture(target.file, (match && target.file === match.file && saved) ? saved.time : 0, tabId);
+    else if (tabId === "tabQuiz") showRevisionView();
+  };
+  if ($("featAsk")) $("featAsk").onclick = jump("tabAsk");
+  if ($("featQuiz")) $("featQuiz").onclick = jump("tabQuiz");
+  if ($("featNotes")) $("featNotes").onclick = jump("tabNotes");
+}
+
+function initGlassTilt() {
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (window.matchMedia("(pointer: coarse)").matches) return;
+  const maxDeg = 4;
+  document.querySelectorAll(".glass-tilt").forEach(card => {
+    card.addEventListener("pointermove", e => {
+      const r = card.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      const nx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+      const ny = ((e.clientY - r.top) / r.height - 0.5) * 2;
+      const rx = Math.max(-maxDeg, Math.min(maxDeg, -ny * maxDeg));
+      const ry = Math.max(-maxDeg, Math.min(maxDeg, nx * maxDeg));
+      card.style.transform = `perspective(900px) rotateX(${rx.toFixed(2)}deg) rotateY(${ry.toFixed(2)}deg)`;
+    });
+    card.addEventListener("pointerleave", () => {
+      card.style.transform = "perspective(900px) rotateX(0deg) rotateY(0deg)";
+    });
+  });
+}
+
+initGlassTilt();
 boot();

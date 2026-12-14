@@ -5,10 +5,31 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>EduPilot</title>
 <link rel="stylesheet" href="/app/styles.css">
+<style>
+@supports (backdrop-filter: url(#liquid-lens)) {
+  .glass {
+    backdrop-filter: url(#liquid-lens) blur(2px) saturate(160%);
+  }
+}
+</style>
 </head>
 <body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="liquid-lens">
+    <feTurbulence type="fractalNoise" baseFrequency="0.008 0.012" numOctaves="2" seed="9" result="noise"/>
+    <feGaussianBlur in="noise" stdDeviation="1.4" result="soft"/>
+    <feDisplacementMap in="SourceGraphic" in2="soft" scale="48" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
+<div class="backdrop" aria-hidden="true">
+  <div class="blob blob-blue"></div>
+  <div class="blob blob-violet"></div>
+  <div class="blob blob-teal"></div>
+</div>
+
 <div class="overlay" id="login" hidden>
-  <form class="loginbox" id="loginForm">
+  <form class="loginbox glass glass-tilt" id="loginForm">
     <h2 id="loginTitle">Log in to EduPilot</h2>
     <label>Username <input type="text" id="lu" autocomplete="username" required></label>
     <label>Password <input type="password" id="lp" autocomplete="current-password" minlength="8" required></label>
@@ -18,12 +39,22 @@
   </form>
 </div>
 
-<header>
+<header class="glass nav-glass">
   <h1 class="brand">EduPilot</h1>
   <button class="btn-ghost" id="homeBtn" type="button" hidden>Home</button>
   <button class="btn-ghost" id="revisionBtn" type="button" hidden>Revision</button>
   <button class="btn-ghost" id="facultyBtn" type="button" hidden>Faculty</button>
-  <select id="lectureSel" aria-label="Choose a lecture" hidden></select>
+  <div class="lecture-picker" id="lecturePicker" hidden>
+    <select id="lectureSel" aria-hidden="true" tabindex="-1" hidden></select>
+    <button class="pick-btn" id="lecturePickBtn" type="button" aria-haspopup="listbox" aria-expanded="false">
+      <span class="pick-course" id="lecturePickCourse"></span>
+      <span class="pick-name" id="lecturePickName">Choose a lecture</span>
+      <svg class="pick-chev" width="14" height="14" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+        <path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <div class="pick-menu" id="lectureMenu" role="listbox" aria-label="Choose a lecture" hidden></div>
+  </div>
   <span class="spacer"></span>
   <details class="add" id="addBox" hidden>
     <summary>Add lecture</summary>
@@ -81,6 +112,32 @@
 </header>
 
 <section id="homeView" class="home" hidden>
+  <section class="hero-wrap" aria-label="Overview">
+    <div class="glass hero-card glass-tilt" id="heroCard">
+      <h2 id="heroTitle">Welcome to EduPilot</h2>
+      <p id="heroSub" class="hero-sub">Watch lectures, ask grounded questions with exact source citations, and master concepts with spaced repetition.</p>
+      <p id="heroMeta" class="hero-meta"></p>
+    </div>
+    <div class="hero-actions">
+      <button class="glass cta-pill" id="heroCta" type="button">Open lecture</button>
+    </div>
+  </section>
+
+  <section class="feature-grid" aria-label="Core tools">
+    <button class="glass feature-card glass-tilt" id="featAsk" type="button">
+      <h3>Grounded Q&amp;A</h3>
+      <p>Ask questions and verify claims against exact lecture timestamps, slides, and source text.</p>
+    </button>
+    <button class="glass feature-card glass-tilt" id="featQuiz" type="button">
+      <h3>Quiz &amp; flashcards</h3>
+      <p>Practice faculty-approved questions, cloze flashcards, and SM-2 spaced repetition.</p>
+    </button>
+    <button class="glass feature-card glass-tilt" id="featNotes" type="button">
+      <h3>Notes &amp; timeline</h3>
+      <p>Filter transcripts, jump via topic markers, and export a printable study sheet.</p>
+    </button>
+  </section>
+
   <div id="homeStatus"></div>
   <div id="continueCard" class="card" hidden></div>
   <div id="dueCard" class="card" hidden></div>
@@ -151,7 +208,7 @@
 
 <main id="lectureView" hidden>
   <section class="reader">
-    <div class="stage">
+    <div class="stage glass">
       <video id="player" controls></video>
       <div class="video-meta">
         <span id="videoTitle" class="video-title"></span>
