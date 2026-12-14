@@ -166,3 +166,9 @@ def test_login_lockout_after_five_failures(client, seeded_env):
     # Another user is unaffected by alice's lockout.
     r_bob = client.post("/auth/login", json={"username": "bob", "password": "StudentPass1"})
     assert r_bob.status_code == 200
+
+
+def test_frontend_split_files_served(client):
+    assert client.get("/app").status_code == 200
+    assert client.get("/app/styles.css").status_code == 200
+    assert client.get("/app/app.js").status_code == 200

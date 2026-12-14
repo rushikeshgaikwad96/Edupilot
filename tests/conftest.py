@@ -12,8 +12,9 @@ import pytest
 _TEST_DATA_DIR = Path(tempfile.mkdtemp(prefix="edupilot_pytest_"))
 os.environ["DATA_DIR"] = str(_TEST_DATA_DIR)
 os.environ["EDUPILOT_SECRET"] = "test-only-secret-key-do-not-use-in-prod"
+os.environ["LLM_PROVIDER"] = "extractive"
 
-from app import auth, config, main, retrieval, store  # noqa: E402
+from app import auth, config, learner, main, quiz, retrieval, store  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 assert Path(config.DATA_DIR).resolve() == _TEST_DATA_DIR.resolve()
@@ -31,6 +32,19 @@ def isolated_state(monkeypatch):
     with auth._db() as c:
         c.execute("DELETE FROM users")
     c.close()
+    qc = quiz._db()
+    try:
+        with qc:
+            qc.execute("DELETE FROM quiz_items")
+            qc.execute("DELETE FROM quiz_answers")
+    finally:
+        qc.close()
+    lc = learner._db()
+    try:
+        with lc:
+            lc.execute("DELETE FROM concept_mastery")
+    finally:
+        lc.close()
 
     for path in (config.SEGMENTS_FILE, auth.AUDIT_FILE):
         if path.exists():
@@ -42,6 +56,9 @@ def isolated_state(monkeypatch):
     auth._failures.clear()
     main.jobs.clear()
     retrieval._cache.update(n=-1, segs=None, bm25=None, emb=None)
+    monkeypatch.setenv("LLM_PROVIDER", "extractive")
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    monkeypatch.delenv("ANSWER_LANGUAGE", raising=False)
 
     def fake_embed(texts):
         # Fast, deterministic unit vectors so tests never download BGE-small.

@@ -38,3 +38,13 @@ def add_segments(new):
         segs.extend(new)
         _write(segs)
     return new
+
+
+def delete_file(file):
+    with _lock:
+        segs = load_segments()
+        kept = [s for s in segs if s.get("file") != file]
+        removed = len(segs) - len(kept)
+        if removed:
+            _write(kept)
+        return removed

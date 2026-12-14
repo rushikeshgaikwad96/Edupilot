@@ -1,7 +1,8 @@
 """Tests for concurrent segment storage and PDF upload job outcomes."""
 import threading
+from types import SimpleNamespace
 import fitz
-from app import store
+from app import extract, store
 
 
 def _headers(token):
@@ -98,3 +99,37 @@ def test_upload_text_pdf_succeeds_with_done(client, seeded_env):
     pdf_segs = [s for s in store.load_segments() if s["kind"] == "pdf"]
     assert len(pdf_segs) == 1
     assert "Backpropagation" in pdf_segs[0]["text"]
+
+    # Uploaded PDF is returned in /lectures with kind="pdf"
+    lecs = client.get("/lectures", headers=_headers(seeded_env["alice_token"])).json()
+    pdf_item = [l for l in lecs if l["file"].endswith("_notes.pdf")]
+    assert len(pdf_item) == 1 and pdf_item[0]["kind"] == "pdf"
+
+    # Student cannot delete; faculty can delete (and unknown file gives 404)
+    fname = pdf_item[0]["file"]
+    assert client.delete(f"/lectures/{fname}", headers=_headers(seeded_env["alice_token"])).status_code == 403
+    assert client.delete("/lectures/missing.pdf", headers=_headers(seeded_env["faculty_token"])).status_code == 404
+    r_del = client.delete(f"/lectures/{fname}", headers=_headers(seeded_env["faculty_token"]))
+    assert r_del.status_code == 200 and r_del.json()["removed_segments"] == 1
+    assert all(s["file"] != fname for s in store.load_segments())
+
+
+def test_upload_scanned_pdf_uses_ocr_when_tesseract_present(client, seeded_env, monkeypatch):
+    monkeypatch.setattr(extract.shutil, "which", lambda name: "tesseract")
+    monkeypatch.setattr(
+        extract.subprocess,
+        "run",
+        lambda *a, **k: SimpleNamespace(returncode=0, stdout=b"Scanned lecture OCR text about transformers."),
+    )
+    pdf_bytes = _make_pdf(text=None)
+    r = client.post(
+        "/upload",
+        data={"course": "lm", "glossary": ""},
+        files={"file": ("scan.pdf", pdf_bytes, "application/pdf")},
+        headers=_headers(seeded_env["faculty_token"]),
+    )
+    assert r.status_code == 200
+    job_id = r.json()["job_id"]
+    st = client.get(f"/jobs/{job_id}", headers=_headers(seeded_env["faculty_token"])).json()["status"]
+    assert st.startswith("done")
+    assert any("Scanned lecture OCR text" in s["text"] for s in store.load_segments())

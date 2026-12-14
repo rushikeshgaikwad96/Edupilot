@@ -26,13 +26,15 @@ uvicorn app.main:app --reload
 
 - Web app: http://localhost:8000/app
 - API docs: http://localhost:8000/docs
-- Default answer mode is `LLM_PROVIDER=extractive` (free, CPU-only, no API key needed).
+- Default answer mode without an API key is `extractive` (free, CPU-only). To use Groq, copy `.env.example` to `.env` and set `GROQ_API_KEY`.
+- Optional `.env` setting: `ANSWER_LANGUAGE=English` forces all answers into that language; leave it empty to match the language of the student's question.
 
 ## Roles and API Flow
 - `POST /auth/register` and `POST /auth/login` (students self-register; faculty/admin accounts are created via `app.create_user`).
 - `POST /enroll` (faculty/admin): enroll a student into a course.
 - `POST /upload` (faculty/admin): upload audio/video, PDF, or PPTX (`job_id` -> `GET /jobs/{job_id}`).
-- `POST /search` and `POST /ask`: search or ask questions within an enrolled course.
+- `POST /search` and `POST /ask`: search or ask questions within an enrolled course (`/ask` returns verified lecture-grounded answers with citations, plus an optional clearly labelled `extra` general-knowledge section when an LLM is configured).
+- `POST /ask_general`: optional general-knowledge answer (question only, no lecture sources) for enrolled students when course material does not cover a topic.
 - `GET /segments?file=<name>` and `GET /media/{name}`: transcript and video streaming for enrolled students.
 
 ## Tests
