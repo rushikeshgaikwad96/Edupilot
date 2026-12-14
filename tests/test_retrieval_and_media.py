@@ -1,6 +1,8 @@
-"""Tests for per-course retrieval caching, media MIME types, and HttpOnly media cookie auth."""
+"""Tests for per-course retrieval caching, cloud fallbacks, media MIME types, and HttpOnly media cookie auth."""
+import builtins
 import numpy as np
-from app import auth, config, retrieval, store
+import pytest
+from app import auth, config, retrieval, store, transcribe
 
 
 def _h(token):
@@ -95,3 +97,92 @@ def test_media_cookie_allows_enrolled_blocks_unenrolled_and_cannot_call_api(clie
     # Logout clears the media cookie.
     client.post("/auth/logout")
     assert client.get(f"/media/{seeded_env['file']}").status_code == 401
+
+
+def test_retrieval_falls_back_to_bm25_when_embeddings_missing(monkeypatch):
+    def missing_embed(texts):
+        raise ModuleNotFoundError("No module named 'sentence_transformers'")
+
+    monkeypatch.setattr(retrieval, "embed", missing_embed)
+    segs = [
+        {"course": "lm", "file": "notes.pdf", "page": 1, "text": "A stochastic parrot repeats language patterns without understanding."},
+        {"course": "lm", "file": "notes.pdf", "page": 2, "text": "Temperature controls randomness in token sampling."},
+    ]
+    good_hits = retrieval.search("stochastic parrot", segs, k=2, mode="hybrid")
+    assert len(good_hits) == 2
+    assert "stochastic parrot" in good_hits[0][0]["text"].lower()
+    assert good_hits[0][1] >= 0.55
+
+    off_topic = retrieval.search("Explain the rules of chess", segs, k=2, mode="hybrid")
+    assert max(score for _, score in off_topic) < 0.55
+
+
+def test_transcribe_gives_clear_error_without_faster_whisper(monkeypatch):
+    monkeypatch.setattr(transcribe, "_model", None)
+    real_import = builtins.__import__
+
+    def no_whisper(name, *args, **kwargs):
+        if name == "faster_whisper":
+            raise ModuleNotFoundError("No module named 'faster_whisper'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_whisper)
+    with pytest.raises(RuntimeError, match="PDF or PPTX"):
+        transcribe.transcribe("dummy.mp4")
+
+
+def test_transcribe_uses_groq_whisper_fallback_when_local_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(transcribe, "_model", None)
+    real_import = builtins.__import__
+
+    def no_whisper(name, *args, **kwargs):
+        if name == "faster_whisper":
+            raise ModuleNotFoundError("No module named 'faster_whisper'")
+        return real_import(name, *args, **kwargs)
+
+    monkeypatch.setattr(builtins, "__import__", no_whisper)
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test_only")
+
+    clip = tmp_path / "lec.mp4"
+    clip.write_bytes(b"fake-video-bytes")
+
+    seen = {}
+
+    class FakeResp:
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return {
+                "segments": [
+                    {"start": 0.0, "end": 4.5, "text": " Welcome to EduPilot. "},
+                    {"start": 4.5, "end": 9.0, "text": " Today we study APIs. "},
+                ]
+            }
+
+    def fake_post(url, **kwargs):
+        seen["url"] = url
+        seen["data"] = dict(kwargs["data"])
+        return FakeResp()
+
+    monkeypatch.setattr(transcribe.httpx, "post", fake_post)
+    out = transcribe.transcribe(clip, glossary_prompt="API, REST")
+    assert seen["url"] == transcribe.GROQ_ASR_URL
+    assert seen["data"]["response_format"] == "verbose_json"
+    assert seen["data"]["prompt"] == "API, REST"
+    assert out == [
+        {"start": 0.0, "end": 4.5, "text": "Welcome to EduPilot."},
+        {"start": 4.5, "end": 9.0, "text": "Today we study APIs."},
+    ]
+
+    # Setting WHISPER_PROVIDER=local prevents cloud fallback cleanly.
+    monkeypatch.setenv("WHISPER_PROVIDER", "local")
+    with pytest.raises(RuntimeError, match="PDF or PPTX"):
+        transcribe.transcribe(clip)
+
+    # Over-limit file (> 25 MB) is rejected before any network call.
+    monkeypatch.setenv("WHISPER_PROVIDER", "groq")
+    monkeypatch.setattr(transcribe, "GROQ_MAX_BYTES", 4)
+    monkeypatch.setattr(transcribe.httpx, "post", lambda *a, **k: (_ for _ in ()).throw(AssertionError("should not upload")))
+    with pytest.raises(RuntimeError, match="25 MB"):
+        transcribe.transcribe(clip)

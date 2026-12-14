@@ -1,14 +1,36 @@
+from contextlib import asynccontextmanager
 import mimetypes
+import os
 import uuid, shutil
 from pathlib import Path
 from fastapi import FastAPI, UploadFile, File, Form, BackgroundTasks, HTTPException, Request, Depends
-from fastapi.responses import FileResponse, Response, StreamingResponse
+from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from . import store, retrieval, llm, verify, extract, auth, quiz, insights, learner, transcribe as asr
 from .config import UPLOAD_DIR, REFUSE_THRESHOLD
 
-app = FastAPI(title="EduPilot")
+
+def bootstrap_faculty():
+    """Optionally seed a faculty user from FACULTY_USER/FACULTY_PASS env vars (for cloud spaces)."""
+    uname = os.getenv("FACULTY_USER", "").strip().lower()
+    pw = os.getenv("FACULTY_PASS", "")
+    if not uname or not pw or auth.get_user(uname):
+        return False
+    try:
+        auth.create_user(uname, pw, "faculty")
+        return True
+    except ValueError:
+        return False
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    bootstrap_faculty()
+    yield
+
+
+app = FastAPI(title="EduPilot", lifespan=_lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 jobs = {}
 
@@ -117,6 +139,14 @@ def _check_course(user, course):
     if not auth.can_access(user, course):
         auth.audit(user, "denied", {"course": course})
         raise HTTPException(403, "You are not enrolled in this course.")
+
+@app.get("/")
+def root():
+    return RedirectResponse(url="/app")
+
+@app.get("/health")
+def health():
+    return {"status": "ok"}
 
 @app.get("/app")
 def web_app():

@@ -45,31 +45,51 @@ def _build(segs):
         return
 
     texts = [s["text"] for s in segs]
-    missing = [t for t in dict.fromkeys(texts) if t not in _vec_cache]
-    if missing:
-        vecs = embed(missing)
-        if len(_vec_cache) + len(missing) > _MAX_VECS:
-            _vec_cache.clear()
-        for t, v in zip(missing, vecs):
-            _vec_cache[t] = v
+    emb = None
+    try:
+        missing = [t for t in dict.fromkeys(texts) if t not in _vec_cache]
+        if missing:
+            vecs = embed(missing)
+            if len(_vec_cache) + len(missing) > _MAX_VECS:
+                _vec_cache.clear()
+            for t, v in zip(missing, vecs):
+                _vec_cache[t] = v
+        emb = np.vstack([_vec_cache[t] for t in texts])
+    except ImportError:
+        # Lightweight cloud environments (e.g. 512 MB Render Free) omit torch/sentence-transformers.
+        emb = None
 
-    emb = np.vstack([_vec_cache[t] for t in texts])
     bm25 = BM25Okapi([_tok(t) for t in texts])
     _course_cache[key] = {"bm25": bm25, "emb": emb}
     if len(_course_cache) > _MAX_COURSES:
         _course_cache.popitem(last=False)
     _cache.update(n=len(segs), segs=segs, bm25=bm25, emb=emb)
 
+def _bm25_confidence(q_tokens, seg_text, raw_kw):
+    """Map BM25 + query-term overlap into [0, 1] when vector embeddings are unavailable."""
+    if not q_tokens:
+        return 0.0
+    q_set = set(q_tokens)
+    overlap = len(q_set & set(_tok(seg_text))) / len(q_set)
+    kw_norm = float(raw_kw) / (float(raw_kw) + 2.0) if raw_kw > 0 else 0.0
+    return 0.6 * overlap + 0.4 * kw_norm
+
 def search(query, segs, k=5, mode="hybrid"):
-    """Return [(segment, vector_cosine)] best first. Cosine is kept for refusal thresholding."""
+    """Return [(segment, score)] best first. Uses hybrid vector+BM25 when available, or BM25 fallback."""
     if not segs:
         return []
     _build(segs)
+    q_tokens = _tok(query)
+    kw = _cache["bm25"].get_scores(q_tokens)
+    kw_rank = list(np.argsort(-kw))
+    if _cache["emb"] is None:
+        scored = [(segs[i], float(_bm25_confidence(q_tokens, segs[i]["text"], kw[i]))) for i in range(len(segs))]
+        scored.sort(key=lambda item: item[1], reverse=True)
+        return scored[:k]
+
     q = embed([query])[0]
     cos = _cache["emb"] @ q
     vec_rank = list(np.argsort(-cos))
-    kw = _cache["bm25"].get_scores(_tok(query))
-    kw_rank = list(np.argsort(-kw))
     if mode == "vector":
         order = vec_rank
     elif mode == "bm25":

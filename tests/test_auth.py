@@ -169,6 +169,20 @@ def test_login_lockout_after_five_failures(client, seeded_env):
 
 
 def test_frontend_split_files_served(client):
+    assert client.get("/health").json() == {"status": "ok"}
+    r_root = client.get("/", follow_redirects=False)
+    assert r_root.status_code in (302, 307)
+    assert r_root.headers["location"] == "/app"
     assert client.get("/app").status_code == 200
     assert client.get("/app/styles.css").status_code == 200
     assert client.get("/app/app.js").status_code == 200
+
+
+def test_bootstrap_faculty_seeds_once_from_env(monkeypatch):
+    monkeypatch.setenv("FACULTY_USER", "hf_prof")
+    monkeypatch.setenv("FACULTY_PASS", "StrongPass9")
+    assert main.bootstrap_faculty() is True
+    u = auth.get_user("hf_prof")
+    assert u is not None and u["role"] == "faculty"
+    # Second call is a safe no-op.
+    assert main.bootstrap_faculty() is False

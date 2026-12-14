@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: edupilot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-render.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.9
+      - key: LLM_PROVIDER
+        value: auto
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: EDUPILOT_SECRET
+        generateValue: true
+      - key: GROQ_API_KEY
+        sync: false
+      - key: FACULTY_USER
+        sync: false
+      - key: FACULTY_PASS
+        sync: false

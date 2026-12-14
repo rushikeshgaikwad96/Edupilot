@@ -14,7 +14,13 @@ COPY app/ ./app/
 COPY frontend/ ./frontend/
 COPY eval/ ./eval/
 
-ENV DATA_DIR=/app/data
-EXPOSE 8000
+RUN mkdir -p /app/data /app/.cache && chmod -R 777 /app/data /app/.cache
 
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+ENV DATA_DIR=/app/data \
+    HF_HOME=/app/.cache \
+    TORCH_HOME=/app/.cache \
+    XDG_CACHE_HOME=/app/.cache
+
+EXPOSE 8000 7860
+
+CMD ["sh", "-c", "uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
