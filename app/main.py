@@ -1,3 +1,4 @@
+import mimetypes
 import uuid, shutil
 from pathlib import Path
 from fastapi import FastAPI, UploadFile, File, Form, BackgroundTasks, HTTPException, Request, Depends
@@ -12,6 +13,17 @@ app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 jobs = {}
 
 AV = {".mp3", ".wav", ".m4a", ".mp4", ".mkv", ".webm", ".mov"}
+MEDIA_TYPES = {
+    ".mp4": "video/mp4",
+    ".webm": "video/webm",
+    ".mov": "video/quicktime",
+    ".mkv": "video/x-matroska",
+    ".mp3": "audio/mpeg",
+    ".wav": "audio/wav",
+    ".m4a": "audio/mp4",
+    ".pdf": "application/pdf",
+    ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+}
 FRONTEND_DIR = Path(__file__).resolve().parent.parent / "frontend"
 FRONTEND = FRONTEND_DIR / "index.html"
 
@@ -66,6 +78,25 @@ def login(body: Credentials):
 @app.get("/me")
 def me(user=Depends(auth.current_user)):
     return user
+
+@app.post("/auth/media-cookie")
+def media_cookie(response: Response, user=Depends(auth.current_user)):
+    """Issue a short-lived HttpOnly cookie scoped strictly to /media so URLs avoid query JWTs."""
+    tok = auth.make_media_token(user, minutes=60)
+    response.set_cookie(
+        key="ep_media",
+        value=tok,
+        max_age=3600,
+        httponly=True,
+        samesite="lax",
+        path="/media",
+    )
+    return {"ok": True}
+
+@app.post("/auth/logout")
+def auth_logout(response: Response):
+    response.delete_cookie(key="ep_media", path="/media")
+    return {"ok": True}
 
 @app.post("/enroll")
 def enroll(body: Enrol, user=Depends(auth.staff_user)):
@@ -134,7 +165,7 @@ def media(name: str, request: Request, user=Depends(auth.current_user_media)):
     headers = {"Accept-Ranges": "bytes", "Content-Length": str(length)}
     if status == 206:
         headers["Content-Range"] = f"bytes {start}-{end}/{size}"
-    ctype = "audio/mpeg" if path.suffix.lower() == ".mp3" else "video/mp4"
+    ctype = MEDIA_TYPES.get(path.suffix.lower()) or mimetypes.guess_type(path.name)[0] or "application/octet-stream"
     return StreamingResponse(chunks(), status_code=status, headers=headers, media_type=ctype)
 
 @app.get("/lectures")

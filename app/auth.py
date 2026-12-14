@@ -91,10 +91,16 @@ def make_token(user):
     return jwt.encode({"sub": user["username"], "role": user["role"],
                        "exp": int(time.time()) + TOKEN_HOURS * 3600}, SECRET, algorithm="HS256")
 
-def _user_from_token(token):
+def make_media_token(user, minutes=60):
+    return jwt.encode({"sub": user["username"], "purpose": "media",
+                       "exp": int(time.time()) + minutes * 60}, SECRET, algorithm="HS256")
+
+def _user_from_token(token, allow_media=False):
     try:
         data = jwt.decode(token, SECRET, algorithms=["HS256"])
     except jwt.PyJWTError:
+        raise HTTPException(401, "Please log in again.")
+    if not allow_media and data.get("purpose") == "media":
         raise HTTPException(401, "Please log in again.")
     user = get_user(data["sub"])      # fresh from the database, so enrolment changes apply at once
     if not user:
@@ -108,12 +114,17 @@ def current_user(request: Request):
     return _user_from_token(auth[7:])
 
 def current_user_media(request: Request):
-    """The video tag cannot send headers, so media also accepts ?token=."""
+    """The video tag cannot send headers, so media accepts Bearer, ?token=, or HttpOnly media cookie."""
     auth = request.headers.get("authorization", "")
-    tok = auth[7:] if auth.lower().startswith("bearer ") else request.query_params.get("token", "")
-    if not tok:
-        raise HTTPException(401, "Please log in.")
-    return _user_from_token(tok)
+    if auth.lower().startswith("bearer "):
+        return _user_from_token(auth[7:])
+    qtok = request.query_params.get("token", "")
+    if qtok:
+        return _user_from_token(qtok)
+    ctok = request.cookies.get("ep_media", "")
+    if ctok:
+        return _user_from_token(ctok, allow_media=True)
+    raise HTTPException(401, "Please log in.")
 
 def staff_user(request: Request):
     user = current_user(request)

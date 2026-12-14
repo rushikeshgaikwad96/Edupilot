@@ -185,6 +185,10 @@ header.nav-glass {
 
 /* Custom rounded lecture picker (replaces native OS select popup) */
 .lecture-picker { position: relative; max-width: 340px; min-width: 0; }
+.lecture-picker.full { width: 100%; max-width: 100%; }
+.lecture-picker.full .pick-btn { width: 100%; justify-content: space-between; }
+.lecture-picker.full .pick-name { flex: 1; text-align: left; }
+.lecture-picker.inline { flex: 1 1 220px; max-width: 340px; }
 .pick-btn {
   display: inline-flex;
   align-items: center;
@@ -671,6 +675,7 @@ video { display: block; width: 100%; max-height: 360px; border-radius: 14px; bac
 }
 .doc-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
 .doc-bar .note { margin: 0; font-weight: 600; color: var(--accent); }
+.doc-raw-link { text-decoration: none; font-size: 13px; padding: 6px 12px; display: inline-flex; align-items: center; }
 .doc-body {
   max-height: 320px;
   overflow-y: auto;
