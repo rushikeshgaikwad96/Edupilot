@@ -161,6 +161,9 @@ def test_transcribe_uses_groq_whisper_fallback_when_local_missing(monkeypatch, t
             }
 
     def fake_post(url, **kwargs):
+        # Verify real httpx multipart encoding succeeds without TypeError (no network).
+        encoded = transcribe.httpx.Request("POST", url, data=kwargs["data"], files=kwargs["files"]).read()
+        assert b'name="model"' in encoded
         seen["url"] = url
         seen["data"] = dict(kwargs["data"])
         return FakeResp()

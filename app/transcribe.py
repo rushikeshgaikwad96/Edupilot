@@ -1,4 +1,5 @@
 """Speech-to-text with timestamps (local faster-whisper, optional Groq Whisper fallback)."""
+import mimetypes
 import os
 from pathlib import Path
 import httpx
@@ -49,19 +50,20 @@ def _transcribe_groq(path, glossary_prompt=None):
             "File exceeds Groq's 25 MB free transcription limit. Compress it under 25 MB or upload a PDF/PPTX."
         )
     model = os.getenv("GROQ_WHISPER_MODEL", "whisper-large-v3-turbo").strip() or "whisper-large-v3-turbo"
-    data = [
-        ("model", model),
-        ("response_format", "verbose_json"),
-        ("timestamp_granularities[]", "segment"),
-        ("language", "en"),
-    ]
+    data = {
+        "model": model,
+        "response_format": "verbose_json",
+        "timestamp_granularities[]": "segment",
+        "language": "en",
+    }
     if glossary_prompt:
-        data.append(("prompt", glossary_prompt))
+        data["prompt"] = glossary_prompt
+    mime = mimetypes.guess_type(p.name)[0] or "application/octet-stream"
     with p.open("rb") as f:
         r = httpx.post(
             GROQ_ASR_URL,
             headers={"Authorization": f"Bearer {key}"},
-            files={"file": (p.name, f, "application/octet-stream")},
+            files={"file": (p.name, f, mime)},
             data=data,
             timeout=120.0,
         )
