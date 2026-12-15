@@ -40,8 +40,12 @@ def _transcribe_local(path, glossary_prompt=None):
     return [{"start": s.start, "end": s.end, "text": s.text.strip()} for s in segs]
 
 
+def _groq_key():
+    return os.getenv("GROQ_API_KEY", "").strip().strip('"').strip("'")
+
+
 def _transcribe_groq(path, glossary_prompt=None):
-    key = os.getenv("GROQ_API_KEY", "").strip()
+    key = _groq_key()
     if not key:
         raise RuntimeError("GROQ_API_KEY is not set for cloud transcription.")
     p = Path(path)
@@ -93,7 +97,7 @@ def transcribe(path, glossary_prompt=None):
     try:
         return _transcribe_local(path, glossary_prompt)
     except _MissingLocalWhisper:
-        if os.getenv("GROQ_API_KEY", "").strip():
+        if _groq_key():
             return _transcribe_groq(path, glossary_prompt)
         raise
 

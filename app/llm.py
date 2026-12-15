@@ -57,7 +57,10 @@ def parse_sections(raw):
     return text.replace("===LECTURE===", "", 1).strip(), ""
 
 def _setting(name, default=""):
-    return os.getenv(name, default)
+    val = os.getenv(name, default)
+    if name == "GROQ_API_KEY":
+        return val.strip().strip('"').strip("'")
+    return val
 
 def _provider():
     p = _setting("LLM_PROVIDER", "auto")
